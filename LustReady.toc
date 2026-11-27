@@ -1,0 +1,8 @@
+## Interface: 120100, 120105
+## Title: LustReady
+## Notes: Plays a sound and flashes LUST READY when your Bloodlust/Heroism lockout debuff falls off.
+## Author: xinding33
+## Version: 1.0.0
+## SavedVariables: LustReadyDB
+
+LustReady.lua
