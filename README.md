@@ -14,12 +14,10 @@ Copy `LustReady.toc` and `LustReady.lua` into `World of Warcraft/_retail_/Interf
 | --- | --- |
 | `test` | Play the alert now |
 | `on` / `off` | Enable or disable alerts |
-| `sound 1-5` | 1 Raid Warning (default), 2 Ready Check, 3 Alarm Clock, 4 custom `lust.ogg`, 5 Bell Ring (the Cooldown Manager sound) |
+| `sound 1-4` | 1 Raid Warning, 2 Ready Check, 3 Alarm Clock, 4 Bell Ring (the Cooldown Manager sound, default) |
 | `text on\|off` | Show or hide the on-screen LUST READY text |
 | `instance on\|off` | Only alert inside instances |
 | `status` | Print settings, lockout state and lust spell |
-
-For sound 4, drop a `lust.ogg` into the addon folder. If it's missing, Raid Warning plays instead.
 
 ## How it works
 

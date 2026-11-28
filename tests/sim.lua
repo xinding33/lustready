@@ -14,7 +14,6 @@ local function newWorld()
     env.IsInInstance = function() return W.inInstance end
     env.SOUNDKIT = { RAID_WARNING = 8959, READY_CHECK = 8960, ALARM_CLOCK_WARNING_3 = 12889 }
     env.PlaySound = function(kit, ch) W.sounds[#W.sounds + 1] = kit; return not W.badKits[kit] end
-    env.PlaySoundFile = function(path) return false end
     env.ChatTypeInfo = { RAID_WARNING = {} }
     env.RaidWarningFrame = {}
     env.RaidNotice_AddMessage = function(_, text) W.texts[#W.texts + 1] = "legacy:" .. text end
@@ -107,7 +106,7 @@ scenario("1. lockout falls off -> one alert (sound + text)", function(W)
     eq(W.activeTickers(), 1, "ticker while locked")
     W.advance(590)
     W.auras[57724] = nil; W.fire("UNIT_AURA", "player")
-    eq(#W.sounds, 1, "sounds"); eq(W.sounds[1], 8959, "raid warning kit"); eq(W.texts[1], "LUST READY", "text")
+    eq(#W.sounds, 1, "sounds"); eq(W.sounds[1], 316493, "bell ring default"); eq(W.texts[1], "LUST READY", "text")
     W.fire("UNIT_AURA", "player"); W.advance(10)
     eq(#W.sounds, 1, "only once"); eq(W.activeTickers(), 0, "ticker stops")
 end)
@@ -198,13 +197,12 @@ scenario("11. slash commands: sound, text, test, status, bad input", function(W)
     W.login()
     W.slash("sound 2"); eq(W.env.LustReadyDB.sound, 2, "sound saved"); eq(W.sounds[#W.sounds], 8960, "preview ready check")
     W.slash("sound 3"); eq(W.sounds[#W.sounds], 12889, "alarm clock")
-    W.slash("sound 4"); eq(W.sounds[#W.sounds], 8959, "custom missing -> raid warning")
-    W.slash("sound 5"); eq(W.sounds[#W.sounds], 316493, "bell ring")
+    W.slash("sound 1"); eq(W.sounds[#W.sounds], 8959, "raid warning")
+    W.slash("sound 4"); eq(W.sounds[#W.sounds], 316493, "bell ring")
     W.badKits[316493] = true; W.slash("test")
     eq(W.sounds[#W.sounds - 1], 316493, "tried bell ring"); eq(W.sounds[#W.sounds], 8959, "fallback raid warning")
     W.badKits = {}; W.texts = {}
-    W.slash("sound 9"); eq(W.env.LustReadyDB.sound, 5, "bad sound rejected")
-    W.slash("sound 4")
+    W.slash("sound 5"); eq(W.env.LustReadyDB.sound, 4, "bad sound rejected")
     W.slash("text off"); W.slash("test"); eq(#W.texts, 0, "text off")
     W.slash("text on"); W.slash("test"); eq(#W.texts, 1, "text on")
     W.slash("status"); W.slash(""); W.slash("  STATUS  ")
@@ -283,6 +281,13 @@ scenario("19. hidden at login, baseline resolves silently once readable", functi
     eq(#W.sounds, 0, "baseline silent")
     W.auras[57724] = nil; W.fire("UNIT_AURA", "player")
     eq(#W.sounds, 1, "alert at real end")
+end)
+
+scenario("20. saved settings from the 5-sound layout migrate", function(W)
+    W.env.LustReadyDB = { sound = 5 }; W.login(); eq(W.env.LustReadyDB.sound, 4, "old bell ring -> 4")
+    local W2 = newWorld(); W2.env.LustReadyDB = { sound = 4 }; W2.login(); eq(W2.env.LustReadyDB.sound, 4, "old custom -> default")
+    local W3 = newWorld(); W3.env.LustReadyDB = { sound = 2 }; W3.login(); eq(W3.env.LustReadyDB.sound, 2, "kept")
+    W3.slash("sound 4"); W3.load(); W3.fire("PLAYER_LOGIN"); eq(W3.env.LustReadyDB.sound, 4, "no re-migration")
 end)
 
 for _, r in ipairs(results) do print(r) end

@@ -24,18 +24,22 @@ local LUST_SPELLS = {
     272678, -- Primal Rage (hunter pet)
 }
 
-local CUSTOM_SOUND = "Interface\\AddOns\\LustReady\\lust.ogg"
-local SOUND_NAMES = { "Raid Warning", "Ready Check", "Alarm Clock", "Custom (lust.ogg)", "Bell Ring" }
--- Bell Ring is the Cooldown Manager alert sound (Blizzard_CooldownViewer,
--- Enum.CooldownViewerSound.InstrumentsBellRing).
-local BELL_RING_KIT = 316493
-local NUM_SOUNDS = #SOUND_NAMES
+-- Built-in sound kits, numbered as in /lready sound N.
+local SOUNDS = {
+    { name = "Raid Warning", kit = SOUNDKIT.RAID_WARNING },
+    { name = "Ready Check",  kit = SOUNDKIT.READY_CHECK },
+    { name = "Alarm Clock",  kit = SOUNDKIT.ALARM_CLOCK_WARNING_3 or 12889 },
+    -- The Cooldown Manager alert (Enum.CooldownViewerSound.InstrumentsBellRing).
+    { name = "Bell Ring",    kit = 316493 },
+}
+local NUM_SOUNDS = #SOUNDS
+local DEFAULT_SOUND = 4
 local ALERT_TEXT = "LUST READY"
 local ZONE_GUARD = 2      -- seconds to ignore "unlocked" readings after a loading screen
 local TICK = 1            -- safety-net poll interval while a lockout is up
 local GCD_MAX = 1.5       -- cooldowns this short are the global cooldown, not lust
 
-local DEFAULTS = { enabled = true, sound = 1, showText = true, instanceOnly = false }
+local DEFAULTS = { enabled = true, sound = DEFAULT_SOUND, showText = true, instanceOnly = false }
 
 local db
 local wasLocked = false    -- last confirmed lockout state
@@ -137,23 +141,8 @@ end
 ---------------------------------------------------------------------------
 
 local function PlayAlertSound()
-    local choice = db and db.sound or 1
-    if choice == 4 then
-        local willPlay = PlaySoundFile(CUSTOM_SOUND, "Master")
-        if willPlay then return end
-        Print("lust.ogg not found in the LustReady folder, playing Raid Warning instead.")
-        choice = 1
-    end
-    local kit
-    if choice == 2 then
-        kit = SOUNDKIT.READY_CHECK
-    elseif choice == 3 then
-        kit = SOUNDKIT.ALARM_CLOCK_WARNING_3 or 12889
-    elseif choice == 5 then
-        kit = BELL_RING_KIT
-    else
-        kit = SOUNDKIT.RAID_WARNING
-    end
+    local sound = SOUNDS[db and db.sound or DEFAULT_SOUND] or SOUNDS[DEFAULT_SOUND]
+    local kit = sound.kit
     local willPlay = PlaySound(kit, "Master")
     if not willPlay and kit ~= SOUNDKIT.RAID_WARNING then
         PlaySound(SOUNDKIT.RAID_WARNING, "Master")
@@ -269,7 +258,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
         for k, v in pairs(DEFAULTS) do
             if db[k] == nil then db[k] = v end
         end
-        if type(db.sound) ~= "number" or db.sound < 1 or db.sound > NUM_SOUNDS then db.sound = 1 end
+        -- Pre-1.1 numbering had a custom-file slot at 4 and Bell Ring at 5.
+        if not db.soundsV2 then
+            db.soundsV2 = true
+            if db.sound == 4 or db.sound == 5 then db.sound = DEFAULT_SOUND end
+        end
+        if not SOUNDS[db.sound] then db.sound = DEFAULT_SOUND end
         needBaseline = true
         Evaluate()
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -301,14 +295,16 @@ local function PrintStatus()
         if rem > 0 then spellText = spellText .. string.format(" (on cooldown, %ds)", math.ceil(rem)) end
     end
     Print(string.format("addon %s, sound %d (%s), text %s, instance-only %s",
-        OnOff(db.enabled), db.sound, SOUND_NAMES[db.sound], OnOff(db.showText), OnOff(db.instanceOnly)))
+        OnOff(db.enabled), db.sound, SOUNDS[db.sound].name, OnOff(db.showText), OnOff(db.instanceOnly)))
     Print("lockout: " .. lockText .. ", lust spell: " .. spellText
         .. (pending and ", alert waiting for lust cooldown" or ""))
 end
 
 local function PrintHelp()
     Print("/lready test | on | off | sound 1-" .. NUM_SOUNDS .. " | text on|off | instance on|off | status")
-    Print("sounds: 1 Raid Warning, 2 Ready Check, 3 Alarm Clock, 4 Custom (lust.ogg), 5 Bell Ring")
+    local names = {}
+    for i, s in ipairs(SOUNDS) do names[i] = i .. " " .. s.name end
+    Print("sounds: " .. table.concat(names, ", "))
 end
 
 SLASH_LUSTREADY1 = "/lustready"
@@ -327,7 +323,7 @@ SlashCmdList.LUSTREADY = function(msg)
         local n = tonumber(arg)
         if n and n >= 1 and n <= NUM_SOUNDS and n == math.floor(n) then
             db.sound = n
-            Print("sound " .. n .. " (" .. SOUND_NAMES[n] .. ")")
+            Print("sound " .. n .. " (" .. SOUNDS[n].name .. ")")
             PlayAlertSound()
         else
             Print("usage: /lready sound 1-" .. NUM_SOUNDS)
