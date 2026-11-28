@@ -5,7 +5,7 @@ local ADDON_FILE = arg and arg[1] or "LustReady.lua"
 
 local function newWorld()
     local W = { now = 1000, timers = {}, auras = {}, hidden = {}, known = { [2825] = true },
-                cd = nil, secretCd = false, inInstance = true, sounds = {}, texts = {}, prints = {} }
+                cd = nil, secretCd = false, inInstance = true, badKits = {}, sounds = {}, texts = {}, prints = {} }
     local env = setmetatable({}, { __index = _G })
     env._G = env
     env.print = function(m) W.prints[#W.prints + 1] = m end
@@ -13,7 +13,7 @@ local function newWorld()
     env.GetTime = function() return W.now end
     env.IsInInstance = function() return W.inInstance end
     env.SOUNDKIT = { RAID_WARNING = 8959, READY_CHECK = 8960, ALARM_CLOCK_WARNING_3 = 12889 }
-    env.PlaySound = function(kit, ch) W.sounds[#W.sounds + 1] = kit end
+    env.PlaySound = function(kit, ch) W.sounds[#W.sounds + 1] = kit; return not W.badKits[kit] end
     env.PlaySoundFile = function(path) return false end
     env.ChatTypeInfo = { RAID_WARNING = {} }
     env.RaidWarningFrame = {}
@@ -199,7 +199,12 @@ scenario("11. slash commands: sound, text, test, status, bad input", function(W)
     W.slash("sound 2"); eq(W.env.LustReadyDB.sound, 2, "sound saved"); eq(W.sounds[#W.sounds], 8960, "preview ready check")
     W.slash("sound 3"); eq(W.sounds[#W.sounds], 12889, "alarm clock")
     W.slash("sound 4"); eq(W.sounds[#W.sounds], 8959, "custom missing -> raid warning")
-    W.slash("sound 9"); eq(W.env.LustReadyDB.sound, 4, "bad sound rejected")
+    W.slash("sound 5"); eq(W.sounds[#W.sounds], 316493, "bell ring")
+    W.badKits[316493] = true; W.slash("test")
+    eq(W.sounds[#W.sounds - 1], 316493, "tried bell ring"); eq(W.sounds[#W.sounds], 8959, "fallback raid warning")
+    W.badKits = {}; W.texts = {}
+    W.slash("sound 9"); eq(W.env.LustReadyDB.sound, 5, "bad sound rejected")
+    W.slash("sound 4")
     W.slash("text off"); W.slash("test"); eq(#W.texts, 0, "text off")
     W.slash("text on"); W.slash("test"); eq(#W.texts, 1, "text on")
     W.slash("status"); W.slash(""); W.slash("  STATUS  ")
